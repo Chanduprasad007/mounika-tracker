@@ -10,10 +10,11 @@
  if(!care||typeof care!=='object'||Array.isArray(care))care={};
  if(!actions||typeof actions!=='object'||Array.isArray(actions))actions={};
  const seeded=F.seed(profile,records);profile=seeded.profile;records=seeded.records;
+ care=F.seedCare(care);save('mouni_discharge_care_v1',care);
  save('mouni_baby_profile_v1',profile);save('mouni_uip_records_v1',records);
  const plan=()=> 'uip';
  function notify(message){$('saveToast').textContent=message;$('saveToast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('saveToast').classList.remove('visible'),2200);}
- function save(key,data){try{localStorage.setItem(key,JSON.stringify(data));return true;}catch{notify('Unable to save in this browser. Check storage settings.');return false;}}
+ function save(key,data){try{const before=read(key,null);localStorage.setItem(key,JSON.stringify(data));window.dispatchEvent(new CustomEvent('family:local-change',{detail:{key,before,data}}));return true;}catch{notify('Unable to save in this browser. Check storage settings.');return false;}}
  const fmt=day=>new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(day+'T12:00:00Z'));
  const confirmed=()=>Boolean(profile.confirmed&&E.validDate(profile.birthDate)&&profile.birthDate<=E.indiaDate());
  const birth=()=>confirmed()?profile.birthDate:E.PLANNED_BIRTH;
@@ -109,7 +110,13 @@
    check.addEventListener('change',()=>{const next=check.checked?[...new Set([...prep,id])]:prep.filter(x=>x!==id);if(save('mouni_birth_prep_v1',next)){prep=next;renderPrep();}});
   }
  }
- function render(){renderHeader();renderVaccines();renderVisits();renderDischarge();renderMedicines();renderGrowth();renderJourney();}
+ let remoteRenderPending=false;
+ function loadSharedState(){profile=read('mouni_baby_profile_v1',profile);records=read('mouni_uip_records_v1',records);care=read('mouni_discharge_care_v1',care);actions=read('mouni_care_actions_v1',actions);doseLog=read('mouni_dose_log_v1',doseLog);prep=read('mouni_birth_prep_v1',prep);}
+ function refreshShared(){loadSharedState();if(document.activeElement?.matches('input,textarea,select')){remoteRenderPending=true;return;}remoteRenderPending=false;render();}
+ window.addEventListener('family:remote-change',refreshShared);
+ window.addEventListener('family:preferences-change',()=>renderMedicines());
+ document.addEventListener('focusout',()=>setTimeout(()=>{if(remoteRenderPending&&!document.activeElement?.matches('input,textarea,select'))refreshShared();},0));
+ function render(){renderHeader();renderVaccines();renderVisits();renderDischarge();renderMedicines();renderGrowth();renderJourney();renderVisitHistory();}
  function rows(section,items){
   const list=$(section);list.replaceChildren();
   for(const item of Array.isArray(items)?items:[]){
@@ -129,6 +136,8 @@
    const text=node('span');text.append(node('strong','',item.title),node('small','',item.note));if(item.source)text.append(node('small','source-note','Source: '+item.source));label.append(check,text);(taskIndex<2?list:$('otherActions')).append(label);
    check.addEventListener('change',()=>{const next={...actions,[item.id]:check.checked};if(save('mouni_care_actions_v1',next)){actions=next;renderDischarge();}});
   }
+  const visits=(care.visitHistory||[]).filter(v=>E.validDate(v.date)).sort((a,b)=>b.date.localeCompare(a.date));
+  $('followupStatus').textContent=visits[0]?visits[0].note:'No further check-up date is confirmed. Contact the clinic to check when Vedansh and Mouni should next be reviewed.';
   const appointments=$('documentAppointments');appointments.replaceChildren();
   for(const item of [...(care.appointments||[])].sort((a,b)=>a.date.localeCompare(b.date))){
    const row=node('article','appointment-row');row.append(node('span','appointment-date',fmt(item.date)+(item.windowEnd?' – '+fmt(item.windowEnd):'')),node('h3','',item.title),node('small','appointment-kind',item.confirmed?'Date documented · book a time':'Planning target · confirm date'),node('p','',item.windowEnd?'Confirm the date within this planning window.':'Book the time with the clinic.'));const detail=node('details');detail.append(node('summary','','Visit details & reminders'),node('p','',item.note),node('small','source-note','Source: '+item.source),node('small','source-note','Advance alerts at 9 AM IST: '+E.reminderDates(item.date).map(fmt).join(' · ')+'. Past dates cannot notify retroactively.'));row.append(detail);appointments.append(row);
@@ -137,10 +146,16 @@
   const contacts=$('privateContacts');contacts.replaceChildren();
   for(const contact of care.contacts||[]){const row=node('p','contact-row');row.append(node('strong','',contact.name+' '));for(const number of [contact.phone,contact.alternate].filter(Boolean)){const link=node('a','',number);link.href='tel:'+String(number).replace(/[^+0-9]/g,'');row.append(link,document.createTextNode(' '));}contacts.append(row);}
  }
+ function renderVisitHistory(){
+  const list=$('visitHistory');list.replaceChildren();
+  const visits=(care.visitHistory||[]).filter(v=>E.validDate(v.date)).sort((a,b)=>b.date.localeCompare(a.date));
+  $('recentVisitSummary').textContent=visits[0]?fmt(visits[0].date)+' · '+visits[0].title+' · '+visits[0].status:'No visit is recorded yet.';
+  for(const item of visits){const row=node('article','appointment-row');row.append(node('span','appointment-date',fmt(item.date)+' · '+item.status),node('h3','',item.title),node('p','',item.note),node('small','source-note',item.source));list.append(row);}
+ }
  function renderMedicines(){
   const today=E.indiaDate(),selected=scheduleDay;$('medicineDay').textContent=(selected===today?'Today · ':'')+fmt(selected)+' · India time';$('scheduleDate').value=selected;
   const list=$('medicineList');list.replaceChildren();
-  const slots=E.medicationSlots(care,selected);
+  const slots=E.medicationSlots(window.FamilyNotificationPlan.toCare(care,read('vedansh_reminder_preferences_v1',{})),selected);
   $('doseProgress').textContent=slots.filter(m=>doseLog[m.key]).length+' / '+slots.length+' done';
   if(!slots.length)list.append(node('p','small-note','No active entries for this date. Check course dates below, or import your private record if it is not loaded.'));
   for(const m of slots){
@@ -189,9 +204,10 @@
    const before={};
    try{for(const key of Object.keys(batch)){before[key]=localStorage.getItem(key);localStorage.setItem(key,JSON.stringify(batch[key]));}}
    catch(error){for(const key of Object.keys(before)){if(before[key]===null)localStorage.removeItem(key);else localStorage.setItem(key,before[key]);}throw new Error('Browser storage is unavailable. No care record was imported.');}
-   profile=F.seed(data.profile,merged).profile;records=merged;care=data.care;
+   for(const [key,value] of Object.entries(batch))window.dispatchEvent(new CustomEvent('family:local-change',{detail:{key,before:before[key]?JSON.parse(before[key]):null,data:value}}));
+   profile=F.seed(data.profile,merged).profile;records=merged;care=F.seedCare(data.care);
    $('actualBirthDate').value=profile.birthDate;$('actualBirthTime').value=profile.birthTime||'';$('birthWeight').value=profile.weight||'';$('hospitalName').value=profile.hospital||'';
-   render();$('importFeedback').textContent='Imported on this device. Birth, given vaccines, discharge notes and follow-ups are ready. No file was uploaded.';$('careRecordText').value='';$('babyName').value=profile.name;$('birthplace').value=profile.birthplace;$('homeLocation').value=profile.location;notify('Private record imported');
+   render();$('importFeedback').textContent='Imported on this device. Export a private backup to keep another copy.';$('careRecordText').value='';$('babyName').value=profile.name;$('birthplace').value=profile.birthplace;$('homeLocation').value=profile.location;notify('Private record imported');
   }catch(error){$('importFeedback').textContent='Import failed: '+error.message;}
  }
  $('careRecordInput').addEventListener('change',async event=>{const file=event.target.files[0];if(file){try{importRecord(await file.text());}catch{$('importFeedback').textContent='Unable to read this file.';}event.target.value='';}});
@@ -214,7 +230,7 @@
  document.querySelectorAll('[data-filter]').forEach(button=>button.addEventListener('click',()=>{filter=button.dataset.filter;renderVaccines();}));
  $('downloadCalendar').addEventListener('click',()=>{
   try{
-   const data=F.calendar(new Date(),{...profile,plan:plan()},care,records),url=URL.createObjectURL(new Blob([data],{type:'text/calendar;charset=utf-8'}));
+   const data=F.calendar(new Date(),{...profile,plan:plan()},window.FamilyNotificationPlan.toCare(care,read('vedansh_reminder_preferences_v1',{})),records),url=URL.createObjectURL(new Blob([data],{type:'text/calendar;charset=utf-8'}));
    const link=node('a');link.href=url;link.download='vedansh-care-plan.ics';link.hidden=true;document.body.append(link);try{link.click();}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
    $('calendarFeedback').textContent=confirmed()?'Saved appointments, advance alerts, vaccines and active medicine reminders. Import on a laptop, then sync to Android and check event notifications.':'Saved with provisional baby-care dates based on 29 October. Confirm the actual birth date and replace this import after delivery.';
   }catch(error){$('calendarFeedback').textContent='Unable to create the calendar. '+error.message;}

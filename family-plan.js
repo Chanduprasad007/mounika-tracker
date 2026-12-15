@@ -12,6 +12,12 @@
   manual:'https://www.mohfw.gov.in/sites/default/files/Routine%20Immunization%20Manual%20For%20Health%20Workers.pdf'
  };
  const DEFAULT_PROFILE={name:'Vedansh Arya Thota',birthDate:'2026-10-29',confirmed:true,sex:'Male',hospital:'Motherhood Hospital, Bangalore',birthplace:'Bangalore, Karnataka',location:'Irala, Chittoor district, Andhra Pradesh',plan:'uip',familyPlanVersion:1};
+ const RECENT_VISIT={id:'chittoor-2026-12-12',date:'2026-12-12',title:'Chittoor doctor visit · Vedansh & Mouni',status:'Completed',note:'Family reports that both Vedansh and Mouni were reviewed and everything is fine. No further check-up date has been confirmed.',source:'Family update · Saturday interpreted as 12 December 2026; date can be corrected',nextVisitConfirmed:false};
+ function seedCare(care={}){
+  const value=care&&typeof care==='object'&&!Array.isArray(care)?care:{};
+  const visits=Array.isArray(value.visitHistory)?value.visitHistory:[];
+  return {...value,visitHistory:visits.some(v=>v.id===RECENT_VISIT.id)?visits:[...visits,{...RECENT_VISIT}]};
+ }
  const BIRTH_IDS=['bcg','opv0','hepb-birth'];
  const STATUSES=['Planned','Administered','Missed','Rescheduled'];
  const HISTORY=[
@@ -20,7 +26,8 @@
   {id:'scan-plan',period:'Before 28 October 2026',title:'One more look, before hello',note:'The October tracker mentions a scan to be suggested before 28 October. The scan report and completion date have not been supplied.',source:'Earlier tracker screenshot · planned scan only',kind:'planned'},
   {id:'birth',date:'2026-10-29',title:'Hello, Vedansh Arya',note:'Vedansh Arya Thota was born in Bangalore, Karnataka. A new chapter began for Mouni and Chandu.',source:'Birth date and birthplace confirmed by family',kind:'birth'},
   {id:'first-protection',period:'At birth',title:'His first little shield',note:'BCG, OPV-0 and hepatitis B birth vaccines were administered at Motherhood Hospital, Bangalore. The family confirmed completion; exact administration dates, brands and batches are still to be added.',source:'Family-confirmed vaccination history',kind:'confirmed'},
-  {id:'home',period:'Now, in Irala',title:'Growing into home',note:'The family’s current location is Irala, Chittoor district, Andhra Pradesh. Vedansh’s care plan now follows the Andhra Pradesh Government UIP.',source:'Current location and plan supplied by family',kind:'memory'}
+  {id:'home',period:'Now, in Irala',title:'Growing into home',note:'The family’s current location is Irala, Chittoor district, Andhra Pradesh. Vedansh’s care plan now follows the Andhra Pradesh Government UIP.',source:'Current location and plan supplied by family',kind:'memory'},
+  {id:'chittoor-review',date:'2026-12-12',title:'A reassuring check-in',note:'Vedansh and Mouni visited the doctor in Chittoor on Saturday. The family reports that everything is fine. The next check-up date is not yet confirmed.',source:'Family update · Saturday interpreted as 12 December 2026',kind:'confirmed'}
  ];
  function isAdmin(r){return !!r&&(r.status?r.status==='Administered':E.validDate(r.date));}
  function seed(profile={},records={}){
@@ -85,18 +92,19 @@
   const batches=new Map();
   for(const g of build(profile,records,today))for(const e of g.entries){
    if(e.status==='Administered'||(e.conditional&&!profile.je)||(e.discussion&&!profile.includePrivateCalendar))continue;
-   const key=e.due+'-'+g.programme;const batch=batches.get(key)||{day:e.due,ids:[],names:[],programme:g.programme};batch.ids.push(e.id);batch.names.push(e.name);batches.set(key,batch);
+   const key=e.due+'-'+g.programme;const batch=batches.get(key)||{day:e.due,ids:[],names:[],programme:g.programme,windowEnd:e.windowEnd};batch.ids.push(e.id);batch.names.push(e.name);batches.set(key,batch);
   }
   const fold=line=>{let out='',part='',size=0;for(const c of line){const n=new TextEncoder().encode(c).length;if(size+n>75){out+=part+'\r\n';part=' ';size=1;}part+=c;size+=n;}return out+part;};
   for(const batch of batches.values()){
+   if(batch.day<today)continue;
    const title=(batch.programme==='IAP discussion'?'Discuss private vaccines':'Vedansh · '+batch.programme+' visit');
-   const lines=['BEGIN:VEVENT','UID:vedansh-'+batch.ids.join('-')+'@mounibaby.app','DTSTAMP:'+stamp,'SUMMARY:'+escape(title),'DTSTART;VALUE=DATE:'+batch.day.replace(/-/g,''),'DTEND;VALUE=DATE:'+E.addDays(batch.day,1).replace(/-/g,''),'TRANSP:TRANSPARENT','DESCRIPTION:'+escape(batch.names.join(', ')+'. Provisional plan; confirm with ANM / paediatrician. Overdue entries do not restart a series.')];
-   for(const d of E.reminderDates(batch.day,'vaccine')){const t=new Date(d+'T09:00:00+05:30');if(t>now)lines.push('BEGIN:VALARM','TRIGGER;VALUE=DATE-TIME:'+t.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z'),'ACTION:DISPLAY','DESCRIPTION:'+escape(title),'END:VALARM');}
+   const lines=['BEGIN:VEVENT','UID:vedansh-'+batch.ids.join('-')+'@mounibaby.app','DTSTAMP:'+stamp,'SUMMARY:'+escape(title),'DTSTART:'+batch.day.replace(/-/g,'')+'T033000Z','DTEND:'+batch.day.replace(/-/g,'')+'T034500Z','TRANSP:TRANSPARENT','STATUS:TENTATIVE','CLASS:PRIVATE','URL:https://chanduprasad007.github.io/mounika-tracker/#vaccinations','DESCRIPTION:'+escape(batch.names.join(', ')+'. 9 AM India time is a reminder only, not a booked appointment. '+(batch.windowEnd?'Planning window: '+batch.day+' to '+batch.windowEnd+'. ':'')+'Provisional plan; confirm with ANM / paediatrician. Overdue entries do not restart a series.')];
+   for(const d of E.reminderDates(batch.day,'vaccine')){const t=new Date(d+'T09:00:00+05:30');if(t>now)lines.push('BEGIN:VALARM','TRIGGER:'+(d===batch.day?'PT0M':'-P'+Math.round((Date.parse(batch.day)-Date.parse(d))/86400000)+'D'),'ACTION:DISPLAY','DESCRIPTION:'+escape(title),'END:VALARM');}
    lines.push('END:VEVENT');base+=lines.map(fold).join('\r\n')+'\r\n';
   }
   return base+'END:VCALENDAR\r\n';
  }
- const api={SOURCES,DEFAULT_PROFILE,BIRTH_IDS,STATUSES,HISTORY,isAdmin,seed,build,validateRecord,calendar};
+ const api={SOURCES,DEFAULT_PROFILE,RECENT_VISIT,seedCare,BIRTH_IDS,STATUSES,HISTORY,isAdmin,seed,build,validateRecord,calendar};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  root.FamilyPlan=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -1,0 +1,307 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Mouni and Chandu//Birth and Baby Care//EN
+CALSCALE:GREGORIAN
+X-WR-CALNAME:Mouni and Chandu - Baby care
+X-WR-TIMEZONE:Asia/Kolkata
+BEGIN:VEVENT
+UID:vedansh-opv1-penta1-rota1-fipv1-pcv1@mounibaby.app
+DTSTAMP:20261214T183000Z
+SUMMARY:Vedansh · UIP visit
+DTSTART:20261216T033000Z
+DTEND:20261216T034500Z
+TRANSP:TRANSPARENT
+STATUS:TENTATIVE
+CLASS:PRIVATE
+URL:https://chanduprasad007.github.io/mounika-tracker/#vaccinations
+DESCRIPTION:OPV-1\, Pentavalent-1\, Rotavirus-1\, fIPV-1\, PCV-1. 9 AM Indi
+ a time is a reminder only\, not a booked appointment. Provisional plan\; c
+ onfirm with ANM / paediatrician. Overdue entries do not restart a series.
+BEGIN:VALARM
+TRIGGER:-P1D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:PT0M
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:vedansh-opv2-penta2-rota2@mounibaby.app
+DTSTAMP:20261214T183000Z
+SUMMARY:Vedansh · UIP visit
+DTSTART:20270113T033000Z
+DTEND:20270113T034500Z
+TRANSP:TRANSPARENT
+STATUS:TENTATIVE
+CLASS:PRIVATE
+URL:https://chanduprasad007.github.io/mounika-tracker/#vaccinations
+DESCRIPTION:OPV-2\, Pentavalent-2\, Rotavirus-2. 9 AM India time is a remin
+ der only\, not a booked appointment. Provisional plan\; confirm with ANM /
+  paediatrician. Overdue entries do not restart a series.
+BEGIN:VALARM
+TRIGGER:-P7D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:-P3D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:-P2D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:-P1D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:PT0M
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:vedansh-opv3-penta3-rota3-fipv2-pcv2@mounibaby.app
+DTSTAMP:20261214T183000Z
+SUMMARY:Vedansh · UIP visit
+DTSTART:20270210T033000Z
+DTEND:20270210T034500Z
+TRANSP:TRANSPARENT
+STATUS:TENTATIVE
+CLASS:PRIVATE
+URL:https://chanduprasad007.github.io/mounika-tracker/#vaccinations
+DESCRIPTION:OPV-3\, Pentavalent-3\, Rotavirus-3\, fIPV-2\, PCV-2. 9 AM Indi
+ a time is a reminder only\, not a booked appointment. Provisional plan\; c
+ onfirm with ANM / paediatrician. Overdue entries do not restart a series.
+BEGIN:VALARM
+TRIGGER:-P7D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:-P3D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:-P2D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:-P1D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:PT0M
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:vedansh-mr1-pcv-booster-fipv3-vitamin-a1@mounibaby.app
+DTSTAMP:20261214T183000Z
+SUMMARY:Vedansh · UIP visit
+DTSTART:20270729T033000Z
+DTEND:20270729T034500Z
+TRANSP:TRANSPARENT
+STATUS:TENTATIVE
+CLASS:PRIVATE
+URL:https://chanduprasad007.github.io/mounika-tracker/#vaccinations
+DESCRIPTION:MR-1\, PCV booster\, fIPV-3\, Vitamin A · first dose. 9 AM Ind
+ ia time is a reminder only\, not a booked appointment. Planning window: 20
+ 27-07-29 to 2027-10-29. Provisional plan\; confirm with ANM / paediatricia
+ n. Overdue entries do not restart a series.
+BEGIN:VALARM
+TRIGGER:-P7D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:-P3D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:-P2D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:-P1D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:PT0M
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:vedansh-mr2-dpt-booster1-opv-booster-vitamin-a2@mounibaby.app
+DTSTAMP:20261214T183000Z
+SUMMARY:Vedansh · UIP visit
+DTSTART:20280229T033000Z
+DTEND:20280229T034500Z
+TRANSP:TRANSPARENT
+STATUS:TENTATIVE
+CLASS:PRIVATE
+URL:https://chanduprasad007.github.io/mounika-tracker/#vaccinations
+DESCRIPTION:MR-2\, DPT booster-1\, OPV booster\, Vitamin A · next dose. 9 
+ AM India time is a reminder only\, not a booked appointment. Planning wind
+ ow: 2028-02-29 to 2028-10-29. Provisional plan\; confirm with ANM / paedia
+ trician. Overdue entries do not restart a series.
+BEGIN:VALARM
+TRIGGER:-P7D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:-P3D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:-P2D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:-P1D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:PT0M
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:vedansh-dpt-booster2@mounibaby.app
+DTSTAMP:20261214T183000Z
+SUMMARY:Vedansh · UIP visit
+DTSTART:20311029T033000Z
+DTEND:20311029T034500Z
+TRANSP:TRANSPARENT
+STATUS:TENTATIVE
+CLASS:PRIVATE
+URL:https://chanduprasad007.github.io/mounika-tracker/#vaccinations
+DESCRIPTION:DPT booster-2. 9 AM India time is a reminder only\, not a booke
+ d appointment. Planning window: 2031-10-29 to 2032-10-29. Provisional plan
+ \; confirm with ANM / paediatrician. Overdue entries do not restart a seri
+ es.
+BEGIN:VALARM
+TRIGGER:-P7D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:-P3D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:-P2D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:-P1D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:PT0M
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:vedansh-td10@mounibaby.app
+DTSTAMP:20261214T183000Z
+SUMMARY:Vedansh · UIP visit
+DTSTART:20361029T033000Z
+DTEND:20361029T034500Z
+TRANSP:TRANSPARENT
+STATUS:TENTATIVE
+CLASS:PRIVATE
+URL:https://chanduprasad007.github.io/mounika-tracker/#vaccinations
+DESCRIPTION:Td. 9 AM India time is a reminder only\, not a booked appointme
+ nt. Provisional plan\; confirm with ANM / paediatrician. Overdue entries d
+ o not restart a series.
+BEGIN:VALARM
+TRIGGER:-P7D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:-P3D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:-P2D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:-P1D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:PT0M
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:vedansh-td16@mounibaby.app
+DTSTAMP:20261214T183000Z
+SUMMARY:Vedansh · UIP visit
+DTSTART:20421029T033000Z
+DTEND:20421029T034500Z
+TRANSP:TRANSPARENT
+STATUS:TENTATIVE
+CLASS:PRIVATE
+URL:https://chanduprasad007.github.io/mounika-tracker/#vaccinations
+DESCRIPTION:Td. 9 AM India time is a reminder only\, not a booked appointme
+ nt. Provisional plan\; confirm with ANM / paediatrician. Overdue entries d
+ o not restart a series.
+BEGIN:VALARM
+TRIGGER:-P7D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:-P3D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:-P2D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:-P1D
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+BEGIN:VALARM
+TRIGGER:PT0M
+ACTION:DISPLAY
+DESCRIPTION:Vedansh · UIP visit
+END:VALARM
+END:VEVENT
+END:VCALENDAR

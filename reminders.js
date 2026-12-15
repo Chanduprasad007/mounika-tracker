@@ -64,7 +64,7 @@
   return {days,months};
  }
  function guideAt(birth,day){const age=ageAt(birth,day);return age?{...DEVELOPMENT[Math.min(age.months,12)],age,firstYearComplete:age.months>12}:null;}
- const LEADS={doctor:[14,7,3,2,1],vaccine:[7,3,2,1]};
+ const LEADS={doctor:[14,7,3,2,1],vaccine:[7,3,2,1,0]};
  function reminderDates(day,kind='doctor'){return LEADS[kind].map(n=>addDays(day,-n));}
  function scheduledItems(care){return [...(care.medications||[]).map(m=>({...m,category:'medications'})),...(care.routines||[]).map(m=>({...m,category:'routines'}))];}
  function medicationSlots(care,day){return scheduledItems(care).filter(m=>m.enabled===true&&day>=m.start&&(!m.end||day<=m.end)).flatMap(m=>m.times.map(time=>({...m,time,key:day+'-'+m.id+'-'+time}))).sort((a,b)=>a.time.localeCompare(b.time));}
@@ -122,7 +122,8 @@
    records[id]={...value,status,date:status==='Administered'?(value.date||''):(validDate(value.date)?value.date:''),source:String(value.source||'Imported record').slice(0,200)};
   }
   const care=data.care&&typeof data.care==='object'&&!Array.isArray(data.care)?data.care:{};
-  for(const key of ['appointments','tasks','facts','dailyCare','prescriptions','labs','contacts','urgentSigns','sources','medications','routines','journey'])if(care[key]!==undefined&&!Array.isArray(care[key]))throw new Error('A care-record list is invalid.');
+  for(const key of ['appointments','tasks','facts','dailyCare','prescriptions','labs','contacts','urgentSigns','sources','medications','routines','journey','visitHistory'])if(care[key]!==undefined&&!Array.isArray(care[key]))throw new Error('A care-record list is invalid.');
+  for(const visit of care.visitHistory||[])if(!validDate(visit.date)||visit.date>today||typeof visit.title!=='string')throw new Error('A completed visit record is invalid.');
   for(const appointment of care.appointments||[])if(!validDate(appointment.date)||typeof appointment.title!=='string'||!/^[a-z0-9-]{1,80}$/.test(appointment.id||'')||(appointment.windowEnd&&(!validDate(appointment.windowEnd)||appointment.windowEnd<appointment.date)))throw new Error('An appointment in this file is incomplete.');
   for(const m of care.medications||[])if(!/^[a-z0-9-]{1,60}$/.test(m.id||'')||typeof m.title!=='string'||typeof m.dose!=='string'||typeof m.enabled!=='boolean'||!validDate(m.start)||!validDate(m.end)||m.end<m.start||!Array.isArray(m.times)||!m.times.length||m.times.some(t=>!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)))throw new Error('A medicine schedule is invalid.');
   for(const m of care.routines||[])if(!/^[a-z0-9-]{1,60}$/.test(m.id||'')||typeof m.title!=='string'||typeof m.dose!=='string'||typeof m.enabled!=='boolean'||!validDate(m.start)||(m.end&&(!validDate(m.end)||m.end<m.start))||!Array.isArray(m.times)||!m.times.length||m.times.some(t=>!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)))throw new Error('A routine reminder is invalid.');
