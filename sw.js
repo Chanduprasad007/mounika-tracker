@@ -1,14 +1,16 @@
-const CACHE_NAME = 'mouni-baby-hub-v43';
+const CACHE_NAME = 'mouni-baby-hub-v46';
 const ASSETS = [
   './index.html',
-  './manifest.json?v=43',
-  './icon.svg?v=43',
-  './icon-192.png?v=43',
-  './icon-512.png?v=43',
-  './icon-180.png?v=43',
-  './upgrade.css?v=43',
-  './upgrade.js?v=43',
-  './reminders.js?v=43'
+  './manifest.json?v=46',
+  './icon.svg?v=46',
+  './icon-192.png?v=46',
+  './icon-512.png?v=46',
+  './icon-180.png?v=46',
+  './upgrade.css?v=46',
+  './upgrade.js?v=46',
+  './reminders.js?v=46',
+  './family-plan.js?v=46',
+  './family-plan.css?v=46'
 ];
 
 // Install Service Worker

@@ -1,6 +1,6 @@
 (() => {
  'use strict';
- const E=window.BabyCare,$=id=>document.getElementById(id);
+ const E=window.BabyCare,F=window.FamilyPlan,$=id=>document.getElementById(id);
  const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}};
  let profile=read('mouni_baby_profile_v1',{}),records=read('mouni_uip_records_v1',{}),prep=read('mouni_birth_prep_v1',[]),care=read('mouni_discharge_care_v1',{}),actions=read('mouni_care_actions_v1',{}),doseLog=read('mouni_dose_log_v1',{}),scheduleDay=E.indiaDate(),guideMonth=null,filter='early',toastTimer;
  if(!profile||typeof profile!=='object'||Array.isArray(profile))profile={};
@@ -9,7 +9,9 @@
  const prepItems=[['home-papers','Keep the discharge summaries, final lab reports and vaccination card together.'],['home-contact','Save hospital, pediatrician and OB emergency contacts.'],['home-feeding','Note feeds, wet nappies and any feeding or jaundice concerns for review.'],['home-followup','Book the next doctor visits and take all reports along.']];
  if(!care||typeof care!=='object'||Array.isArray(care))care={};
  if(!actions||typeof actions!=='object'||Array.isArray(actions))actions={};
- const plan=()=>profile.plan==='uip'?'uip':'hospital';
+ const seeded=F.seed(profile,records);profile=seeded.profile;records=seeded.records;
+ save('mouni_baby_profile_v1',profile);save('mouni_uip_records_v1',records);
+ const plan=()=> 'uip';
  function notify(message){$('saveToast').textContent=message;$('saveToast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('saveToast').classList.remove('visible'),2200);}
  function save(key,data){try{localStorage.setItem(key,JSON.stringify(data));return true;}catch{notify('Unable to save in this browser. Check storage settings.');return false;}}
  const fmt=day=>new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(day+'T12:00:00Z'));
@@ -17,62 +19,83 @@
  const birth=()=>confirmed()?profile.birthDate:E.PLANNED_BIRTH;
  function node(tag,className,text){const el=document.createElement(tag);if(className)el.className=className;if(text!==undefined)el.textContent=text;return el;}
  function renderHeader(){
-  $('deliveryTitle').textContent=confirmed()?'Born '+fmt(birth()):'Baby’s care & recovery';
-  const time=/^([01]\d|2[0-3]):[0-5]\d$/.test(profile.birthTime||'')?new Intl.DateTimeFormat('en-IN',{hour:'numeric',minute:'2-digit',timeZone:E.ZONE}).format(new Date(birth()+'T'+profile.birthTime+':00+05:30'))+' IST':'';
-  $('deliveryDescription').textContent=confirmed()?[time,profile.sex==='Male'?'Baby boy':profile.sex==='Female'?'Baby girl':'',profile.weight?'Birth weight '+profile.weight+' kg':''].filter(Boolean).join(' · '):'Import your discharge record or enter the actual birth date to start.';
-  $('deliveryStatus').textContent=confirmed()?'Birth record confirmed':'Birth record needed';
-  $('scheduleBasis').textContent=confirmed()?`Dates use the confirmed birth date: ${fmt(birth())}. Record each dose from the hospital vaccination card.`:`Provisional dates below use the planned delivery on ${fmt(E.PLANNED_BIRTH)}. Confirm the actual birth date after delivery; you can then record vaccinations.`;
-  $('birthRecordStatus').textContent=confirmed()?`Confirmed birth date: ${fmt(profile.birthDate)}. Edit and save if needed.`:'Not yet confirmed. The scheduled delivery is not treated as the actual birth.';
-  $('editPlan').hidden=!confirmed();
-  $('birthEdit').open=!confirmed();
-  $('vaccinePlan').value=plan();
-  $('vaccinePlanDescription').textContent=plan()==='hospital'?'Hospital vaccination card · one plan at a time':'India UIP reference · do not add to the hospital plan as extra doses';
-  $('exportPrivate').disabled=!confirmed();
-  $('jeOption').checked=Boolean(profile.je);
-  $('actualBirthDate').max=E.indiaDate();
+  $('deliveryTitle').textContent=profile.name||F.DEFAULT_PROFILE.name;
+  $('deliveryDescription').textContent='Born '+fmt(birth())+' · '+(profile.birthplace||F.DEFAULT_PROFILE.birthplace);
+  $('familyLocation').textContent='Now growing in '+(profile.location||F.DEFAULT_PROFILE.location);
+  const age=E.ageAt(birth(),E.indiaDate());$('familyAge').textContent=age?Math.floor(age.days/7)+' weeks'+(age.days%7?' & '+age.days%7+' days':''):'Our little beginning';
+  $('deliveryStatus').textContent='Birth confirmed by family';
+  $('scheduleBasis').textContent='First primary visit: 16 December 2026, six days after the standard six-week date. Later primary dates are provisional, at four-week steps. Confirm catch-up timing and products with the ANM / paediatrician. Administered doses only change when you explicitly confirm them.';
+  $('birthRecordStatus').textContent='Family-confirmed birthday: '+fmt(birth())+'. Exact birth time and weight remain blank unless supplied.';
+  $('editPlan').hidden=true;$('birthEdit').open=false;$('vaccinePlan').value='uip';
+  $('vaccinePlanDescription').textContent='Andhra Pradesh Government UIP · provisional family catch-up plan';
+  $('exportPrivate').disabled=false;$('jeOption').checked=Boolean(profile.je);$('privateCalendar').checked=Boolean(profile.includePrivateCalendar);$('actualBirthDate').max=E.indiaDate();
+  const facts=document.querySelector('.family-facts dl');facts.replaceChildren();
+  const completed=F.BIRTH_IDS.filter(id=>F.isAdmin(records[id])).length;
+  for(const [label,value] of [['Birthday',fmt(birth())],['Born in',profile.birthplace],['Birth vaccines',completed+' of 3 completed · family confirmed'],['Home now',profile.location],['Care programme','Andhra Pradesh Government UIP']]){const row=node('div');row.append(node('dt','',label),node('dd','',value));facts.append(row);}
+  const groups=F.build(profile,records);const next=groups.filter(g=>g.programme==='UIP').flatMap(g=>g.entries.filter(e=>e.status!=='Administered'&&(!e.conditional||profile.je)).map(e=>({...e,group:g}))).sort((a,b)=>a.due.localeCompare(b.due))[0];
+  const focus=$('nextVisit');focus.replaceChildren();
+  if(next){
+   const entries=next.group.entries.filter(e=>e.status!=='Administered'&&e.due===next.due&&(!e.conditional||profile.je));
+   focus.append(node('span','next-label',next.overdue?'Needs your attention':next.due===E.indiaDate()?'Today’s care':'Coming up next'),node('h2','',next.group.age),node('p','next-date',fmt(next.due)));
+   const tags=node('div','vaccine-tags');for(const e of entries)tags.append(node('span','',e.name));focus.append(tags,node('p','next-copy',next.overdue?'No administration is recorded. Contact the ANM to arrange the next visit; the series has not been restarted.':'A little preparation for his next protection. Take the vaccination card and confirm the catch-up plan with the ANM.'));
+   const button=node('button','action-btn','Review & record vaccinations');button.type='button';button.dataset.openView='vaccinations';focus.append(button);
+  }else focus.append(node('h2','','All listed UIP entries are recorded'),node('p','next-copy','Keep the vaccination card and review future care with the ANM / paediatrician.'));
+ }
+ function field(form,label,type,value,name){
+  const wrap=node('label','record-field');wrap.append(node('span','',label));const input=node(type==='textarea'?'textarea':'input');if(type!=='textarea')input.type=type;else input.rows=3;input.name=name;input.value=value||'';input.maxLength=type==='textarea'?1500:200;wrap.append(input);form.append(wrap);return input;
  }
  function renderVaccines(){
-  const groups=E.schedule(birth(),Boolean(profile.je),plan());
-  const allowedIds=new Set(groups.flatMap(g=>g.doses.map(d=>d[0])));
-  const count=[...allowedIds].filter(id=>records[id]&&E.validDate(records[id].date)).length;
-  $('vaccineProgress').textContent=`${count} / ${allowedIds.size} entries recorded`;
-  const list=$('vaccineList');list.replaceChildren();
-  const shown=filter==='early'?groups.slice(0,4):groups;
+  const groups=F.build(profile,records),entries=groups.filter(g=>g.programme==='UIP').flatMap(g=>g.entries).filter(e=>!e.intervention);
+  $('vaccineProgress').textContent=entries.filter(e=>e.status==='Administered').length+' vaccine doses recorded';
+  const list=$('vaccineList');list.replaceChildren();let privateHeading=false;
+  const shown=filter==='early'?groups.filter(g=>g.programme==='UIP').slice(0,4):groups;
   for(const group of shown){
-   const doses=filter==='given'?group.doses.filter(d=>records[d[0]]):group.doses;
-   if(!doses.length)continue;
-   const card=node('section','vaccine-group');
-   const heading=node('div','vaccine-group-heading'),title=node('div');
-   title.append(node('h3','',group.age));
-   if(group.end)title.append(node('span','group-window','Visit window through '+fmt(group.end)));
-   heading.append(title,node('span','target-date',(confirmed()?'':'Planned · ')+fmt(group.start)));card.append(heading);
-   if(group.start>E.indiaDate())card.append(node('p','source-note','Advance alerts at 9 AM IST: '+E.reminderDates(group.start,'vaccine').map(fmt).join(' · ')));
+   const selected=group.entries.filter(e=>filter==='given'?e.status==='Administered':filter==='overdue'?e.overdue:true);if(!selected.length)continue;
+   if(group.programme==='IAP discussion'&&!privateHeading){const h=node('div','private-heading');h.id='privatePlan';h.append(node('h2','','Additional IAP vaccine discussions'),node('p','','Separate from government UIP. Dates are discussion targets; confirm the current schedule and product with the paediatrician.'));list.append(h);privateHeading=true;}
+   const card=node('section','vaccine-group');const heading=node('div','vaccine-group-heading');const titles=node('div');titles.append(node('span','programme-label',group.programme==='UIP'?'Government UIP':'Private · IAP discussion'),node('h3','',group.age));
+   const dueDates=selected.filter(e=>e.status!=='Administered').map(e=>e.due).sort();const date=group.id==='birth'?'At birth':fmt(dueDates[0]||group.start);heading.append(titles,node('span','target-date',date));card.append(heading);
+   if(group.end)card.append(node('p','group-window','Age window through '+fmt(group.end)));
    if(group.note)card.append(node('p','group-note',group.note));
-   for(const [id,name,conditional] of doses){
-    const record=records[id];const row=node('div','dose'+(record?' given':'')),label=node('label','dose-label');
-    const check=node('input');check.type='checkbox';check.checked=Boolean(record);check.disabled=!confirmed();check.dataset.dose=id;
-    label.append(check,node('span','',name+(conditional?' · if advised':'')));row.append(label);
-    check.addEventListener('change',()=>{
-     if(!confirmed())return;
-     const next={...records};if(check.checked)next[id]={date:E.indiaDate()};else delete next[id];
-     if(save('mouni_uip_records_v1',next)){records=next;renderVaccines();notify('Vaccination record saved');}else check.checked=!check.checked;
-    });
-    if(record){
-     const date=node('input','dose-date');date.type='date';date.value=record.date;date.min=birth();date.max=E.indiaDate();date.required=true;date.setAttribute('aria-label',name+' date given');
-     date.addEventListener('change',()=>{
-      if(!E.validDate(date.value)||date.value<birth()||date.value>E.indiaDate()){date.value=record.date;notify('Choose a date between birth and today.');return;}
-      const next={...records,[id]:{date:date.value}};if(save('mouni_uip_records_v1',next)){records=next;notify('Date saved');}
-     });row.append(date);
-    }
-    card.append(row);
+   for(const entry of selected){
+    const r=entry.record,detail=node('details','dose-record');detail.dataset.dose=entry.id;const summary=node('summary');
+    const label=node('span','dose-identity');label.append(node('strong','',entry.name),node('small','',entry.status==='Administered'?(E.validDate(r.date)?'Given '+fmt(r.date):'Completed · exact date to add'):'Target '+fmt(entry.due)+(entry.conditional?' · local confirmation needed':entry.intervention?' · supplement, not a vaccine':'')));
+    const states=node('span','dose-states');states.append(node('span','status-badge '+entry.status.toLowerCase(),entry.status));if(entry.overdue)states.append(node('span','status-badge overdue','Overdue'));summary.append(label,states);detail.append(summary);
+    const content=node('div','dose-content');
+    if(entry.discussion)content.append(node('p','small-note','Discussion only. Do not assume this private vaccine replaces a UIP dose.'));
+    if(entry.conditional)content.append(node('p','small-note',profile.je?'Local eligibility confirmed by family; confirm product and dates at the clinic.':'Chittoor is listed in the published AP programme. Please confirm current Irala eligibility with the ANM / PHC.'));
+    if(entry.warning)content.append(node('p','planning-note',entry.warning));
+    if(entry.status==='Administered')content.append(node('p','record-evidence',r.source||'Family-confirmed record'));
+    else content.append(node('p','record-evidence',entry.basedOn+'. Planning minimum: '+fmt(entry.minimum)+'. Product age limits and catch-up eligibility need clinical review.'));
+    const form=node('form','dose-form');const statusLabel=node('label','record-field');statusLabel.append(node('span','','Status'));const select=node('select');select.name='status';for(const status of F.STATUSES){const option=node('option','',status);option.value=status;select.append(option);}select.value=entry.status;statusLabel.append(select);form.append(statusLabel);
+    const admin=node('div','record-grid');
+    const actual=field(admin,'Actual administration date','date',r.date,'date');actual.min=birth();actual.max=E.indiaDate();
+    field(admin,entry.intervention?'Recorded supplement name':'Vaccine name as recorded','text',r.name||entry.name,'name');
+    const brand=field(admin,'Brand (if known)','text',r.brand,'brand');brand.placeholder='Not supplied';
+    const batch=field(admin,'Batch number (if known)','text',r.batch,'batch');batch.placeholder='Not supplied';
+    field(admin,'Dose number','text',r.doseNumber||entry.number,'doseNumber');field(admin,'Vaccination centre','text',r.centre,'centre');form.append(admin);
+    const reschedule=node('div');const newDate=field(reschedule,'New appointment date','date',r.scheduledDate,'scheduledDate');newDate.min=[entry.minimum,E.indiaDate()].sort().at(-1);form.append(reschedule);
+    const note=field(form,'Notes / reason for change','textarea',r.note,'note');
+    const confirmation=node('label','check-option');const check=node('input');check.type='checkbox';check.name='confirmed';confirmation.append(check,node('span','','I confirm this dose was actually administered.'));form.append(confirmation);
+    const updateFields=()=>{const administered=select.value==='Administered';admin.hidden=!administered;actual.required=administered;confirmation.hidden=!administered;check.required=administered;reschedule.hidden=select.value!=='Rescheduled';newDate.required=!reschedule.hidden;};select.addEventListener('change',updateFields);updateFields();
+    const button=node('button','quiet-btn','Save record');button.type='submit';form.append(button);const feedback=node('p','form-feedback');feedback.setAttribute('role','status');form.append(feedback);
+    form.addEventListener('submit',event=>{event.preventDefault();try{const values=Object.fromEntries(new FormData(form));values.confirmed=check.checked;const record=F.validateRecord(entry,values,profile);record.history=[...(Array.isArray(r.history)?r.history:[]),{status:entry.status,date:r.date||'',scheduledDate:r.scheduledDate||'',changedAt:new Date().toISOString()}].slice(-100);const next={...records,[entry.id]:record};if(save('mouni_uip_records_v1',next)){records=next;render();notify('Record saved; planning dates recalculated');}else feedback.textContent='Unable to save. Export a backup and check browser storage.';}catch(error){feedback.textContent=error.message;}});
+    content.append(form);detail.append(content);card.append(detail);
    }
    list.append(card);
   }
-  if(!list.children.length)list.append(node('p','empty-state','No entries recorded yet. Confirm the actual birth date, then use the vaccination card to mark doses given.'));
+  if(!list.children.length)list.append(node('p','empty-state',filter==='overdue'?'No overdue entries in this view. Planned doses remain planned until administration is confirmed.':'No entries match this view.'));
+  if(filter==='early'){const button=node('button','text-btn','Explore the full UIP plan & additional IAP discussions');button.type='button';button.addEventListener('click',()=>{filter='all';renderVaccines();});list.append(button);}
   document.querySelectorAll('[data-filter]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.filter===filter)));
  }
+ function renderJourney(){
+  const list=$('journeyTimeline');list.replaceChildren();
+  const moments=[...F.HISTORY];
+  for(const report of care.labs||[])if(E.validDate(report.date)&&report.date<birth())moments.splice(1,0,{...report,title:report.title||'A report from our pregnancy',note:[report.value,report.note].filter(Boolean).join(' · '),source:report.source||'Family-entered report note',kind:'reference'});
+  for(const moment of care.journey||[])moments.push({...moment,source:'A memory saved by the family',kind:'memory',custom:true});
+  for(const moment of moments){const item=node('li','journey-moment '+moment.kind);item.append(node('p','moment-date',moment.date?fmt(moment.date):moment.period),node('h3','',moment.title),node('p','moment-note',moment.note),node('small','moment-source',moment.source));if(moment.custom){const remove=node('button','text-btn','Remove memory');remove.type='button';remove.addEventListener('click',()=>{const next={...care,journey:(care.journey||[]).filter(x=>x.id!==moment.id)};if(save('mouni_discharge_care_v1',next)){care=next;renderJourney();}});item.append(remove);}list.append(item);}
+ }
  function renderVisits(){
-  const list=$('careVisits');list.replaceChildren();
+  const list=$('careVisits');if(!list)return;list.replaceChildren();
   list.closest('section').hidden=Array.isArray(care.appointments)&&care.appointments.length>0;
   if(list.closest('section').hidden)return;
   for(const visit of E.ranges(birth(),E.VISITS)){
@@ -86,7 +109,7 @@
    check.addEventListener('change',()=>{const next=check.checked?[...new Set([...prep,id])]:prep.filter(x=>x!==id);if(save('mouni_birth_prep_v1',next)){prep=next;renderPrep();}});
   }
  }
- function render(){renderHeader();renderVaccines();renderVisits();renderDischarge();renderMedicines();renderGrowth();}
+ function render(){renderHeader();renderVaccines();renderVisits();renderDischarge();renderMedicines();renderGrowth();renderJourney();}
  function rows(section,items){
   const list=$(section);list.replaceChildren();
   for(const item of Array.isArray(items)?items:[]){
@@ -138,7 +161,7 @@
  }
  function renderGrowth(){
   const today=E.indiaDate(),age=confirmed()?E.ageAt(birth(),today):null,selector=$('guideMonth');
-  $('babyAge').textContent=age?(age.months?age.months+' months · ':'')+age.days+' days since birth · '+fmt(today):'Confirm the birth date to personalise age and dates.';
+  $('babyAge').textContent=age?(age.months?age.months+' month'+(age.months===1?'':'s')+' · ':'')+age.days+' days since birth · '+fmt(today):'Confirm the birth date to personalise age and dates.';
   if(!selector.options.length)for(const g of E.DEVELOPMENT){const option=node('option','',g.month===0?'Newborn · first weeks':g.month+' month'+(g.month===1?'':'s'));option.value=g.month;selector.append(option);}
   const month=guideMonth===null?(age?Math.min(age.months,12):0):guideMonth;selector.value=month;
   const g=E.DEVELOPMENT[month],article=$('developmentGuide');article.replaceChildren();
@@ -166,9 +189,9 @@
    const before={};
    try{for(const key of Object.keys(batch)){before[key]=localStorage.getItem(key);localStorage.setItem(key,JSON.stringify(batch[key]));}}
    catch(error){for(const key of Object.keys(before)){if(before[key]===null)localStorage.removeItem(key);else localStorage.setItem(key,before[key]);}throw new Error('Browser storage is unavailable. No care record was imported.');}
-   profile=data.profile;records=merged;care=data.care;
+   profile=F.seed(data.profile,merged).profile;records=merged;care=data.care;
    $('actualBirthDate').value=profile.birthDate;$('actualBirthTime').value=profile.birthTime||'';$('birthWeight').value=profile.weight||'';$('hospitalName').value=profile.hospital||'';
-   render();$('importFeedback').textContent='Imported on this device. Birth, given vaccines, discharge notes and follow-ups are ready. No file was uploaded.';$('careRecordText').value='';notify('Private record imported');
+   render();$('importFeedback').textContent='Imported on this device. Birth, given vaccines, discharge notes and follow-ups are ready. No file was uploaded.';$('careRecordText').value='';$('babyName').value=profile.name;$('birthplace').value=profile.birthplace;$('homeLocation').value=profile.location;notify('Private record imported');
   }catch(error){$('importFeedback').textContent='Import failed: '+error.message;}
  }
  $('careRecordInput').addEventListener('change',async event=>{const file=event.target.files[0];if(file){try{importRecord(await file.text());}catch{$('importFeedback').textContent='Unable to read this file.';}event.target.value='';}});
@@ -182,17 +205,17 @@
   event.preventDefault();const date=$('actualBirthDate').value;
   if(!E.validDate(date)||date>E.indiaDate()){$('birthRecordStatus').textContent='Use the actual birth date, today or earlier, after delivery.';return;}
   // A date correction must not leave an earlier administration date before birth.
-  if(Object.values(records).some(record=>record.date<date)){$('birthRecordStatus').textContent='Some vaccine dates are earlier than this birth date. Correct those recorded dates before changing the birth date.';return;}
-  const next={...profile,birthDate:date,birthTime:$('actualBirthTime').value,plan:plan(),confirmed:true,weight:$('birthWeight').value,hospital:$('hospitalName').value.trim()};
+  if(Object.values(records).some(record=>F.isAdmin(record)&&E.validDate(record.date)&&record.date<date)){$('birthRecordStatus').textContent='Some vaccine dates are earlier than this birth date. Correct those recorded dates before changing the birth date.';return;}
+  const next={...profile,birthDate:date,birthTime:$('actualBirthTime').value,plan:plan(),confirmed:true,name:$('babyName').value.trim(),birthplace:$('birthplace').value.trim(),location:$('homeLocation').value.trim(),weight:$('birthWeight').value,hospital:$('hospitalName').value.trim()};
   if(save('mouni_baby_profile_v1',next)){profile=next;render();notify('Birth record saved; schedule updated');}
  });
  $('editPlan').addEventListener('click',()=>{const next={...profile,confirmed:false};if(save('mouni_baby_profile_v1',next)){profile=next;render();notify('Using provisional dates');}});
- $('jeOption').addEventListener('change',()=>{const next={...profile,je:$('jeOption').checked};if(save('mouni_baby_profile_v1',next)){profile=next;renderVaccines();}});
+ $('jeOption').addEventListener('change',()=>{const next={...profile,je:$('jeOption').checked};if(save('mouni_baby_profile_v1',next)){profile=next;render();}});
  document.querySelectorAll('[data-filter]').forEach(button=>button.addEventListener('click',()=>{filter=button.dataset.filter;renderVaccines();}));
  $('downloadCalendar').addEventListener('click',()=>{
   try{
-   const data=E.calendar(new Date(),{...profile,plan:plan()},care,records),url=URL.createObjectURL(new Blob([data],{type:'text/calendar;charset=utf-8'}));
-   const link=node('a');link.href=url;link.download='mouni-phone-reminders.ics';link.hidden=true;document.body.append(link);try{link.click();}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+   const data=F.calendar(new Date(),{...profile,plan:plan()},care,records),url=URL.createObjectURL(new Blob([data],{type:'text/calendar;charset=utf-8'}));
+   const link=node('a');link.href=url;link.download='vedansh-care-plan.ics';link.hidden=true;document.body.append(link);try{link.click();}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
    $('calendarFeedback').textContent=confirmed()?'Saved appointments, advance alerts, vaccines and active medicine reminders. Import on a laptop, then sync to Android and check event notifications.':'Saved with provisional baby-care dates based on 29 October. Confirm the actual birth date and replace this import after delivery.';
   }catch(error){$('calendarFeedback').textContent='Unable to create the calendar. '+error.message;}
  });
@@ -203,10 +226,26 @@
  $('actualBirthTime').value=typeof profile.birthTime==='string'?profile.birthTime:'';
  $('birthWeight').value=typeof profile.weight==='string'?profile.weight:'';
  $('hospitalName').value=typeof profile.hospital==='string'?profile.hospital:'';
+ $('babyName').value=profile.name;$('birthplace').value=profile.birthplace;$('homeLocation').value=profile.location;
  const legacy=read('checkedVaccines',[]);
  if(Array.isArray(legacy)&&legacy.length){
   $('olderRecords').hidden=false;for(const id of legacy)$('legacyVaccineList').append(node('li','',String(id)));
  }
+
+ function showView(view,focus=false){
+  if(!['care','vaccinations','journey','records'].includes(view))view='care';
+  document.querySelectorAll('[data-page]').forEach(el=>el.hidden=el.dataset.page!==view);
+  document.querySelectorAll('[data-view]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.view===view)));
+  if(focus){history.replaceState(null,'','#'+view);$('main').focus({preventScroll:true});window.scrollTo({top:0,behavior:'auto'});}
+ }
+ document.addEventListener('click',event=>{const button=event.target.closest('[data-view],[data-open-view]');if(button){event.preventDefault();showView(button.dataset.view||button.dataset.openView,true);}});
+ window.addEventListener('hashchange',()=>showView(location.hash.slice(1)));
+ $('privateCalendar').addEventListener('change',()=>{const next={...profile,includePrivateCalendar:$('privateCalendar').checked};if(save('mouni_baby_profile_v1',next)){profile=next;notify('Calendar preference saved');}});
+ $('memoryDate').max=E.indiaDate();$('labDate').max=E.indiaDate();
+ $('memoryForm').addEventListener('submit',event=>{event.preventDefault();const date=$('memoryDate').value;if(!E.validDate(date)||date>E.indiaDate()){$('memoryFeedback').textContent='Choose an actual memory date, today or earlier.';return;}const moment={id:'memory-'+Date.now(),date,title:$('memoryTitle').value.trim(),note:$('memoryNote').value.trim()};const next={...care,journey:[...(care.journey||[]),moment]};if(save('mouni_discharge_care_v1',next)){care=next;renderJourney();$('memoryForm').reset();$('memoryFeedback').textContent='Saved in your family journey. Include it in your next private backup.';}});
+ $('labForm').addEventListener('submit',event=>{event.preventDefault();const date=$('labDate').value;if(!E.validDate(date)||date>E.indiaDate()){$('labFeedback').textContent='Choose the actual report date, today or earlier.';return;}const report={title:$('labTitle').value.trim(),date,value:$('labValue').value.trim(),source:'Family-entered report transcription'};const next={...care,labs:[...(care.labs||[]),report]};if(save('mouni_discharge_care_v1',next)){care=next;render();$('labForm').reset();$('labFeedback').textContent='Report note saved below, under discharge instructions and lab notes.';}});
+ const links=$('referenceLinks');for(const [label,url] of [['Andhra Pradesh programme & JE districts',F.SOURCES.ap],['Government UIP schedule',F.SOURCES.uip],['fIPV-3 national update',F.SOURCES.ipv],['Intervals & interrupted series',F.SOURCES.intervals],['PCV programme intervals',F.SOURCES.pcv],['Routine immunisation manual',F.SOURCES.manual],['IAP-ACVIP 2025 timetable (2026 publication)',F.SOURCES.iap]]){const link=node('a','',label);link.href=url;link.target='_blank';link.rel='noopener';links.append(link);}
+ showView(location.hash.slice(1));
  render();renderPrep();
  let lastDay=E.indiaDate();setInterval(()=>{renderHeader();const day=E.indiaDate();if(day!==lastDay){if(scheduleDay===lastDay)scheduleDay=day;lastDay=day;render();}},60000);
  if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});

@@ -85,14 +85,14 @@
   }
   const prefix=actual?'':'Provisional: ';
   const basis=actual?'Based on the confirmed birth date '+birth+'. ':'Based on planned delivery on 29 October 2026. Confirm the actual birth date and regenerate this file. ';
-  for(const group of schedule(birth,profile.je,profile.plan).map(g=>({...g,doses:g.doses.filter(d=>!records[d[0]]?.date)})).filter(g=>g.doses.length))event('mouni-uip-'+group.id,prefix+'Vaccinations - '+group.age,group.start,basis+group.doses.map(d=>d[1]).join(', ')+'. '+(group.end?'Suggested visit window: '+group.start+' to '+group.end+'. ':'')+(group.note||'')+' Dates are planning markers, not booked appointments. Follow the pediatrician and vaccination card.',null,'vaccine');
+  if(!profile.familyPlanVersion)for(const group of schedule(birth,profile.je,profile.plan).map(g=>({...g,doses:g.doses.filter(d=>!records[d[0]]?.date)})).filter(g=>g.doses.length))event('mouni-uip-'+group.id,prefix+'Vaccinations - '+group.age,group.start,basis+group.doses.map(d=>d[1]).join(', ')+'. '+(group.end?'Suggested visit window: '+group.start+' to '+group.end+'. ':'')+(group.note||'')+' Dates are planning markers, not booked appointments. Follow the pediatrician and vaccination card.',null,'vaccine');
   if(Array.isArray(care.appointments)&&care.appointments.length){
    for(const visit of care.appointments){
     if(!validDate(visit.date))continue;
     const title=(visit.confirmed?'':'Planning: ')+visit.title;
     event('mouni-followup-'+visit.id,title,visit.date,visit.note+' '+(visit.confirmed?'Date documented; no appointment time supplied.':'Target date is a planning assumption; confirm with the clinic.')+' Source: '+(visit.source||'discharge record'),validDate(visit.windowEnd)?visit.windowEnd:null);
    }
-  }else for(const visit of ranges(birth,VISITS))event('mouni-postnatal-'+visit.id,prefix+visit.label,visit.start,basis+visit.age+'. '+visit.note+' This is a planning reminder, not a confirmed appointment.');
+  }else if(!profile.familyPlanVersion)for(const visit of ranges(birth,VISITS))event('mouni-postnatal-'+visit.id,prefix+visit.label,visit.start,basis+visit.age+'. '+visit.note+' This is a planning reminder, not a confirmed appointment.');
   for(const med of scheduledItems(care)){
    if(med.enabled!==true||!validDate(med.start)||(med.category==='medications'&&!validDate(med.end)))continue;
    for(const time of med.times||[]){
@@ -108,13 +108,21 @@
  function validateImport(data,today=indiaDate()){
   if(!data||data.schema!=='mouni-family-care/v1'||!data.profile||!validDate(data.profile.birthDate)||data.profile.birthDate>today)throw new Error('This is not a valid family care record with an actual birth date.');
   const profile={birthDate:data.profile.birthDate,confirmed:true,birthTime:String(data.profile.birthTime||'').slice(0,5),weight:String(data.profile.weight||''),hospital:String(data.profile.hospital||'').slice(0,120),sex:String(data.profile.sex||'').slice(0,20),plan:data.profile.plan==='hospital'?'hospital':'uip',je:!!data.profile.je};
+  for(const key of ['name','birthplace','location'])profile[key]=String(data.profile[key]||'').slice(0,200);
+  if(data.profile.familyPlanVersion===1)profile.familyPlanVersion=1;
+  profile.includePrivateCalendar=Boolean(data.profile.includePrivateCalendar);
   const records={};
   for(const [id,value] of Object.entries(data.records||{})){
-   if(!/^[a-z0-9-]{1,60}$/.test(id)||!validDate(value?.date)||value.date<profile.birthDate||value.date>today)throw new Error('A vaccine administration date is invalid. Review the import file.');
-   records[id]={date:value.date,source:String(value.source||'Imported record').slice(0,200)};
+   if(!/^[a-z0-9-]{1,60}$/.test(id)||!value||typeof value!=='object')throw new Error('A vaccination record is invalid.');
+   const status=value.status||'Administered';
+   if(!['Planned','Administered','Missed','Rescheduled'].includes(status))throw new Error('A vaccination status is invalid.');
+   const birthReported=['bcg','opv0','hepb-birth'].includes(id)&&value.confirmed===true&&!value.date;
+   if(status==='Administered'&&!birthReported&&(!validDate(value.date)||value.date<profile.birthDate||value.date>today))throw new Error('A vaccine administration date is invalid. Review the import file.');
+   if(status==='Rescheduled'&&(!validDate(value.scheduledDate)||value.scheduledDate<profile.birthDate))throw new Error('A rescheduled vaccination date is invalid.');
+   records[id]={...value,status,date:status==='Administered'?(value.date||''):(validDate(value.date)?value.date:''),source:String(value.source||'Imported record').slice(0,200)};
   }
   const care=data.care&&typeof data.care==='object'&&!Array.isArray(data.care)?data.care:{};
-  for(const key of ['appointments','tasks','facts','dailyCare','prescriptions','labs','contacts','urgentSigns','sources','medications','routines'])if(care[key]!==undefined&&!Array.isArray(care[key]))throw new Error('A care-record list is invalid.');
+  for(const key of ['appointments','tasks','facts','dailyCare','prescriptions','labs','contacts','urgentSigns','sources','medications','routines','journey'])if(care[key]!==undefined&&!Array.isArray(care[key]))throw new Error('A care-record list is invalid.');
   for(const appointment of care.appointments||[])if(!validDate(appointment.date)||typeof appointment.title!=='string'||!/^[a-z0-9-]{1,80}$/.test(appointment.id||'')||(appointment.windowEnd&&(!validDate(appointment.windowEnd)||appointment.windowEnd<appointment.date)))throw new Error('An appointment in this file is incomplete.');
   for(const m of care.medications||[])if(!/^[a-z0-9-]{1,60}$/.test(m.id||'')||typeof m.title!=='string'||typeof m.dose!=='string'||typeof m.enabled!=='boolean'||!validDate(m.start)||!validDate(m.end)||m.end<m.start||!Array.isArray(m.times)||!m.times.length||m.times.some(t=>!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)))throw new Error('A medicine schedule is invalid.');
   for(const m of care.routines||[])if(!/^[a-z0-9-]{1,60}$/.test(m.id||'')||typeof m.title!=='string'||typeof m.dose!=='string'||typeof m.enabled!=='boolean'||!validDate(m.start)||(m.end&&(!validDate(m.end)||m.end<m.start))||!Array.isArray(m.times)||!m.times.length||m.times.some(t=>!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)))throw new Error('A routine reminder is invalid.');
