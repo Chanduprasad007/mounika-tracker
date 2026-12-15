@@ -26,7 +26,7 @@
   $('deliveryStatus').textContent='Birth confirmed by family';
   $('scheduleBasis').textContent='First primary visit: 16 December 2026, six days after the standard six-week date. Later primary dates are provisional, at four-week steps. Confirm catch-up timing and products with the ANM / paediatrician. Administered doses only change when you explicitly confirm them.';
   $('birthRecordStatus').textContent='Family-confirmed birthday: '+fmt(birth())+'. Exact birth time and weight remain blank unless supplied.';
-  $('editPlan').hidden=true;$('birthEdit').open=false;$('vaccinePlan').value='uip';
+  $('editPlan').hidden=true;if(document.activeElement?.closest('#birthForm')===null)$('birthEdit').open=false;$('vaccinePlan').value='uip';
   $('vaccinePlanDescription').textContent='Andhra Pradesh Government UIP · provisional family catch-up plan';
   $('exportPrivate').disabled=false;$('jeOption').checked=Boolean(profile.je);$('privateCalendar').checked=Boolean(profile.includePrivateCalendar);$('actualBirthDate').max=E.indiaDate();
   const facts=document.querySelector('.family-facts dl');facts.replaceChildren();
@@ -232,13 +232,34 @@
   $('olderRecords').hidden=false;for(const id of legacy)$('legacyVaccineList').append(node('li','',String(id)));
  }
 
- function showView(view,focus=false){
-  if(!['care','vaccinations','journey','records'].includes(view))view='care';
+ const viewOrder=['care','vaccinations','journey','records'],viewScroll=new Map();
+ let activeView=null,viewAnimation=null;
+ const motionReduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+ let keyboardNavigation=false;
+ document.addEventListener('keydown',event=>{if(['Tab','Enter',' ','ArrowLeft','ArrowRight'].includes(event.key)){keyboardNavigation=true;document.documentElement.dataset.motion='instant';}});
+ document.addEventListener('pointerdown',()=>{keyboardNavigation=false;delete document.documentElement.dataset.motion;},{passive:true});
+ motionReduced.addEventListener?.('change',event=>{if(event.matches)viewAnimation?.cancel();});
+ function showView(view,focus=false,animate=false){
+  if(!viewOrder.includes(view))view='care';
+  if(view===activeView)return;
+  if(activeView)viewScroll.set(activeView,window.scrollY);
+  viewAnimation?.cancel();
   document.querySelectorAll('[data-page]').forEach(el=>el.hidden=el.dataset.page!==view);
   document.querySelectorAll('[data-view]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.view===view)));
-  if(focus){history.replaceState(null,'','#'+view);$('main').focus({preventScroll:true});window.scrollTo({top:0,behavior:'auto'});}
+  const nav=document.querySelector('.family-nav');nav.style.setProperty('--nav-index',viewOrder.indexOf(view));
+  const incoming=document.querySelector('[data-page="'+view+'"]');
+  if(animate&&!motionReduced.matches&&!keyboardNavigation&&incoming?.animate){
+   viewAnimation=incoming.animate([{opacity:.55,transform:'translateY(7px)'},{opacity:1,transform:'translateY(0)'}],{duration:230,easing:'cubic-bezier(.22,1,.36,1)'});
+  }
+  activeView=view;
+  if(focus){history.pushState(null,'','#'+view);$('main').focus({preventScroll:true});window.scrollTo({top:viewScroll.get(view)||0,behavior:'instant'});}
  }
- document.addEventListener('click',event=>{const button=event.target.closest('[data-view],[data-open-view]');if(button){event.preventDefault();showView(button.dataset.view||button.dataset.openView,true);}});
+ document.addEventListener('click',event=>{const button=event.target.closest('[data-view],[data-open-view]');if(button){event.preventDefault();showView(button.dataset.view||button.dataset.openView,true,event.detail!==0);}});
+ document.addEventListener('toggle',event=>{
+  if(!event.target.open||motionReduced.matches||keyboardNavigation)return;
+  const content=event.target.querySelector('.dose-content')||[...event.target.children].find(child=>child.tagName!=='SUMMARY');
+  content?.animate?.([{opacity:.35,transform:'translateY(-3px)'},{opacity:1,transform:'translateY(0)'}],{duration:180,easing:'cubic-bezier(.22,1,.36,1)'});
+ },true);
  window.addEventListener('hashchange',()=>showView(location.hash.slice(1)));
  $('privateCalendar').addEventListener('change',()=>{const next={...profile,includePrivateCalendar:$('privateCalendar').checked};if(save('mouni_baby_profile_v1',next)){profile=next;notify('Calendar preference saved');}});
  $('memoryDate').max=E.indiaDate();$('labDate').max=E.indiaDate();
